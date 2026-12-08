@@ -10,12 +10,14 @@ import {
 } from "react";
 import {
   Archive,
+  ChevronLeft,
   ChevronRight,
   ImagePlus,
   Plus,
   RefreshCw,
   X,
 } from "lucide-react";
+import { Dialog } from "@base-ui/react/dialog";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -121,6 +123,128 @@ function updateProductFormData(data: ProductFormPayload, product: Product) {
   data.newFiles.forEach((file) => formData.append("images", file));
 
   return formData;
+}
+
+function ProductImageViewer({
+  images,
+  productName,
+  activeIndex,
+  onClose,
+  onChange,
+}: {
+  images: string[];
+  productName: string;
+  activeIndex: number | null;
+  onClose: () => void;
+  onChange: (index: number) => void;
+}) {
+  const touchStartX = useRef<number | null>(null);
+  const isOpen = activeIndex !== null && images.length > 0;
+  const currentIndex =
+    activeIndex === null || images.length === 0
+      ? 0
+      : Math.min(activeIndex, images.length - 1);
+
+  function showPrevious() {
+    onChange((currentIndex - 1 + images.length) % images.length);
+  }
+
+  function showNext() {
+    onChange((currentIndex + 1) % images.length);
+  }
+
+  return (
+    <Dialog.Root
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-[60] bg-black/95" />
+        <Dialog.Viewport className="fixed inset-0 z-[60] flex items-center justify-center">
+          <Dialog.Popup
+            className="relative flex h-dvh w-full flex-col items-center justify-center p-4 outline-none sm:p-8"
+            onKeyDown={(event) => {
+              if (event.key === "ArrowLeft" && images.length > 1) {
+                event.preventDefault();
+                showPrevious();
+              } else if (event.key === "ArrowRight" && images.length > 1) {
+                event.preventDefault();
+                showNext();
+              }
+            }}
+          >
+            <Dialog.Title className="sr-only">
+              {productName} images
+            </Dialog.Title>
+            <Dialog.Close
+              aria-label="Close image viewer"
+              className="absolute right-4 top-4 z-10 flex size-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              <X aria-hidden="true" className="size-5" />
+            </Dialog.Close>
+            {images.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Previous image"
+                  onClick={showPrevious}
+                  className="absolute left-3 top-1/2 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:left-6 sm:size-12"
+                >
+                  <ChevronLeft aria-hidden="true" className="size-6" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next image"
+                  onClick={showNext}
+                  className="absolute right-3 top-1/2 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:right-6 sm:size-12"
+                >
+                  <ChevronRight aria-hidden="true" className="size-6" />
+                </button>
+              </>
+            )}
+            {isOpen && (
+              <>
+                <div
+                  className="flex min-h-0 flex-1 items-center justify-center"
+                  onTouchStart={(event) => {
+                    touchStartX.current =
+                      event.changedTouches[0]?.clientX ?? null;
+                  }}
+                  onTouchEnd={(event) => {
+                    const startX = touchStartX.current;
+                    touchStartX.current = null;
+                    if (startX === null || images.length < 2) return;
+
+                    const distance =
+                      (event.changedTouches[0]?.clientX ?? startX) - startX;
+                    if (Math.abs(distance) < 50) return;
+                    if (distance > 0) showPrevious();
+                    else showNext();
+                  }}
+                  onTouchCancel={() => {
+                    touchStartX.current = null;
+                  }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={productImageSource(images[currentIndex])}
+                    alt={`${productName} image ${currentIndex + 1}`}
+                    className="max-h-full max-w-full select-none object-contain"
+                    draggable={false}
+                  />
+                </div>
+                <p className="mt-4 shrink-0 text-sm text-white/80">
+                  {currentIndex + 1} / {images.length}
+                </p>
+              </>
+            )}
+          </Dialog.Popup>
+        </Dialog.Viewport>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
 }
 
 /* ---------------------------- breadcrumb ---------------------------- */
@@ -523,6 +647,7 @@ function ProductRow({
   catalogId: string | null;
 }) {
   const [dialog, setDialog] = useState<"view" | "edit" | "delete" | null>(null);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const [statusError, setStatusError] = useState("");
@@ -609,7 +734,10 @@ function ProductRow({
     <>
       <Modal
         open={dialog === "view"}
-        onClose={() => setDialog(null)}
+        onClose={() => {
+          setDialog(null);
+          setViewerIndex(null);
+        }}
         title="Product details"
         description="Product images and information."
       >
@@ -617,9 +745,12 @@ function ProductRow({
           {product.images?.length ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {product.images.map((image, index) => (
-                <div
+                <button
+                  type="button"
                   key={image}
-                  className="aspect-square overflow-hidden rounded-xl border border-border bg-muted"
+                  onClick={() => setViewerIndex(index)}
+                  aria-label={`View ${product.name} image ${index + 1} of ${product.images?.length}`}
+                  className="aspect-square overflow-hidden rounded-xl border border-border bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -627,7 +758,7 @@ function ProductRow({
                     alt={`${product.name} image ${index + 1}`}
                     className="size-full object-cover"
                   />
-                </div>
+                </button>
               ))}
             </div>
           ) : (
@@ -656,6 +787,13 @@ function ProductRow({
           </div>
         </div>
       </Modal>
+      <ProductImageViewer
+        images={product.images ?? []}
+        productName={product.name}
+        activeIndex={viewerIndex}
+        onClose={() => setViewerIndex(null)}
+        onChange={setViewerIndex}
+      />
 
       <tr className="border-t border-border">
         <td className="px-4 py-3.5 sm:px-6 sm:py-4">
