@@ -32,25 +32,25 @@ import {
   useAllProducts,
   useCreateProduct,
   useDeleteProduct,
-  useDeleteProductImage,
-  useUploadProductImages,
   useUpdateProduct,
   useUpdateEntityStatus,
 } from "../_api/api.routes";
 import type { Product } from "../_api/types";
+import { toFiniteNumber } from "@/lib/number";
+import { toastPromise } from "@/lib/toast-promise";
 
 const CURRENCY = "NGN";
 
 type ProductFormPayload = {
   name: string;
   price: number;
-  desc?: string;
+  desc: string;
   catalogId?: string;
   newFiles: File[];
   removedImages: string[];
 };
 
-const MAX_IMAGES = 5;
+const MAX_IMAGES = 10;
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 
 const inputClass =
@@ -70,14 +70,11 @@ function formatDate(value: string) {
       });
 }
 
-function formatPrice(value: number | string) {
-  const amount = Number(value);
-  if (!Number.isFinite(amount)) return "—";
-
+function formatPrice(value: number | string | null | undefined) {
   return new Intl.NumberFormat(undefined, {
     style: "currency",
     currency: CURRENCY,
-  }).format(amount);
+  }).format(toFiniteNumber(value));
 }
 
 /**
@@ -95,13 +92,35 @@ function productImageSource(value: string) {
   }
 }
 
-function productRequest(data: ProductFormPayload) {
-  return {
-    name: data.name,
-    price: data.price,
-    ...(data.desc ? { desc: data.desc } : {}),
-    ...(data.catalogId ? { catalogId: data.catalogId } : {}),
-  };
+function createProductFormData(data: ProductFormPayload) {
+  const formData = new FormData();
+  formData.append("name", data.name);
+  formData.append("price", String(data.price));
+  if (data.desc) formData.append("desc", data.desc);
+  if (data.catalogId) formData.append("catalogId", data.catalogId);
+  data.newFiles.forEach((file) => formData.append("images", file));
+  return formData;
+}
+
+function updateProductFormData(data: ProductFormPayload, product: Product) {
+  const formData = new FormData();
+
+  if (data.name !== product.name) formData.append("name", data.name);
+  if (data.price !== Number(product.price)) {
+    formData.append("price", String(data.price));
+  }
+  if (data.desc !== (product.desc ?? "")) {
+    formData.append("desc", data.desc);
+  }
+  if (data.catalogId && data.catalogId !== product.catalogId) {
+    formData.append("catalogId", data.catalogId);
+  }
+  if (data.removedImages.length) {
+    formData.append("removeImages", JSON.stringify(data.removedImages));
+  }
+  data.newFiles.forEach((file) => formData.append("images", file));
+
+  return formData;
 }
 
 /* ---------------------------- breadcrumb ---------------------------- */
@@ -186,7 +205,6 @@ function ProductForm({
   product,
   catalogId,
   isPending,
-  isSavingImages = false,
   submitLabel,
   pendingLabel,
   fieldErrors,
@@ -199,7 +217,6 @@ function ProductForm({
   product?: Product;
   catalogId: string | null;
   isPending: boolean;
-  isSavingImages?: boolean;
   submitLabel: string;
   pendingLabel: string;
   fieldErrors: Record<string, string>;
@@ -223,7 +240,7 @@ function ProductForm({
   const existingImages = (product?.images ?? []).filter(
     (url) => !removedImages.includes(url),
   );
-  const isBusy = isPending || isSavingImages;
+  const isBusy = isPending;
 
   const previews = useMemo(
     () => newFiles.map((file) => URL.createObjectURL(file)),
@@ -250,7 +267,10 @@ function ProductForm({
       return true;
     });
 
-    const availableSlots = Math.max(0, MAX_IMAGES - existingImages.length - newFiles.length);
+    const availableSlots = Math.max(
+      0,
+      MAX_IMAGES - existingImages.length - newFiles.length,
+    );
     const acceptedFiles = validImages.slice(0, availableSlots);
     if (validImages.length > acceptedFiles.length) {
       rejected.push(`You can upload a maximum of ${MAX_IMAGES} images.`);
@@ -282,9 +302,9 @@ function ProductForm({
     const data: ProductFormPayload = {
       name: name.trim(),
       price: parsedPrice,
+      desc: description.trim(),
       newFiles,
       removedImages,
-      ...(description.trim() ? { desc: description.trim() } : {}),
       ...(catalogId ? { catalogId } : {}),
     };
 
@@ -486,7 +506,7 @@ function ProductForm({
           Cancel
         </Button>
         <Button type="submit" disabled={isBusy}>
-          {isBusy ? (isSavingImages ? "Uploading images..." : pendingLabel) : submitLabel}
+          {isBusy ? pendingLabel : submitLabel}
         </Button>
       </div>
     </form>
@@ -502,33 +522,41 @@ function ProductRow({
   product: Product;
   catalogId: string | null;
 }) {
-  const [dialog, setDialog] = useState<"edit" | "delete" | null>(null);
+  const [dialog, setDialog] = useState<"view" | "edit" | "delete" | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
-  const [isSavingImages, setIsSavingImages] = useState(false);
+  const [statusError, setStatusError] = useState("");
   const thumbnail = product.images?.[0];
   const isActive = product.status === "ACTIVE";
 
   const updateProduct = useUpdateProduct();
-  const uploadProductImages = useUploadProductImages();
-  const deleteProductImage = useDeleteProductImage();
-  const updateStatus = useUpdateEntityStatus({
-    onError: (error) => window.alert(error.message),
-  });
+  const updateStatus = useUpdateEntityStatus();
   const deleteProduct = useDeleteProduct({
     onSuccess: () => setDialog(null),
-    onError: (error) => setFormError(error.message),
   });
 
-  function openDialog(next: "edit" | "delete") {
+  function openDialog(next: "view" | "edit" | "delete") {
     setFieldErrors({});
     setFormError("");
     setDialog(next);
   }
 
   async function saveProduct(data: ProductFormPayload) {
+    const formData = updateProductFormData(data, product);
+    if ([...formData.keys()].length === 0) {
+      setDialog(null);
+      return;
+    }
+
     try {
-      await updateProduct.mutateAsync({ id: product.id, payload: productRequest(data) });
+      await toastPromise(
+        updateProduct.mutateAsync({ id: product.id, payload: formData }),
+        {
+          loading: `Updating product "${product.name}"...`,
+          success: `Updated product "${product.name}".`,
+          error: `Could not update product "${product.name}".`,
+        },
+      );
     } catch (error) {
       const errors = getFirstFieldErrors(error);
       setFieldErrors(errors);
@@ -536,42 +564,109 @@ function ProductRow({
       return;
     }
 
-    setIsSavingImages(true);
-    const operations = [
-      ...data.removedImages.map((imageUrl) =>
-        deleteProductImage.mutateAsync({ id: product.id, imageUrl }),
-      ),
-      ...(data.newFiles.length
-        ? [uploadProductImages.mutateAsync({ id: product.id, files: data.newFiles })]
-        : []),
-    ];
-    const results = await Promise.allSettled(operations);
-    setIsSavingImages(false);
-
-    const failedDeletes = results.slice(0, data.removedImages.length).filter(
-      (result) => result.status === "rejected",
-    ).length;
-    const uploadFailed = results.slice(data.removedImages.length).some(
-      (result) => result.status === "rejected",
-    );
-    if (failedDeletes || uploadFailed) {
-      const messages = [
-        failedDeletes && `${failedDeletes} image${failedDeletes === 1 ? "" : "s"} could not be deleted`,
-        uploadFailed && "new images could not be uploaded",
-      ].filter(Boolean);
-      setFormError(`Saved, but ${messages.join(" and ")}. Please try again.`);
-      return;
-    }
-
     setDialog(null);
+  }
+
+  async function handleDeleteProduct() {
+    try {
+      await toastPromise(deleteProduct.mutateAsync(product.id), {
+        loading: `Deleting product "${product.name}"...`,
+        success: `Deleted product "${product.name}".`,
+        error: `Could not delete product "${product.name}".`,
+      });
+    } catch (error) {
+      setFormError(
+        error instanceof Error ? error.message : "Could not delete product.",
+      );
+    }
+  }
+
+  async function handleToggleStatus() {
+    const status = isActive ? "DISABLED" : "ACTIVE";
+    setStatusError("");
+
+    try {
+      await toastPromise(
+        updateStatus.mutateAsync({
+          type: "product",
+          id: product.id,
+          payload: { status },
+        }),
+        {
+          loading: `${status === "ACTIVE" ? "Activating" : "Disabling"} product "${product.name}"...`,
+          success: `${status === "ACTIVE" ? "Activated" : "Disabled"} product "${product.name}".`,
+          error: `Could not update product "${product.name}".`,
+        },
+      );
+    } catch (error) {
+      setStatusError(
+        error instanceof Error ? error.message : "Could not update status.",
+      );
+    }
   }
 
   return (
     <>
+      <Modal
+        open={dialog === "view"}
+        onClose={() => setDialog(null)}
+        title="Product details"
+        description="Product images and information."
+      >
+        <div className="space-y-5">
+          {product.images?.length ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {product.images.map((image, index) => (
+                <div
+                  key={image}
+                  className="aspect-square overflow-hidden rounded-xl border border-border bg-muted"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={productImageSource(image)}
+                    alt={`${product.name} image ${index + 1}`}
+                    className="size-full object-cover"
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex aspect-[4/3] items-center justify-center rounded-xl border border-border bg-muted text-muted-foreground">
+              <div className="flex flex-col items-center gap-2 text-sm">
+                <ImagePlus aria-hidden="true" className="size-6" />
+                No images available
+              </div>
+            </div>
+          )}
+          <div className="space-y-3">
+            <h2 className="text-xl font-semibold tracking-tight text-foreground">
+              {product.name}
+            </h2>
+            <p className="text-lg font-semibold text-primary">
+              {formatPrice(product.price)}
+            </p>
+            <div className="border-t border-border pt-3">
+              <h3 className="text-sm font-medium text-foreground">
+                Description
+              </h3>
+              <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">
+                {product.desc || "No description provided."}
+              </p>
+            </div>
+          </div>
+        </div>
+      </Modal>
+
       <tr className="border-t border-border">
         <td className="px-5 py-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="size-11 shrink-0 overflow-hidden rounded-lg border border-border bg-muted">
+            <button
+              type="button"
+              onClick={() => openDialog("view")}
+              aria-label={`View ${product.name} details`}
+              aria-haspopup="dialog"
+              className="size-11 shrink-0 overflow-hidden rounded-lg border border-border bg-muted text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            >
               {thumbnail ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -584,11 +679,16 @@ function ProductRow({
                   <ImagePlus aria-hidden="true" className="size-4" />
                 </div>
               )}
-            </div>
+            </button>
             <div className="min-w-0">
-              <div className="truncate font-medium text-foreground">
+              <button
+                type="button"
+                onClick={() => openDialog("view")}
+                aria-haspopup="dialog"
+                className="block max-w-full truncate text-left font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              >
                 {product.name}
-              </div>
+              </button>
               <div className="mt-0.5 truncate text-xs text-muted-foreground sm:hidden">
                 {product.desc || "No description"}
               </div>
@@ -603,6 +703,11 @@ function ProductRow({
         </td>
         <td className="px-5 py-4">
           <ProductStatus status={product.status} />
+          {statusError && (
+            <p role="alert" className="mt-1 text-xs text-destructive">
+              {statusError}
+            </p>
+          )}
         </td>
         <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
           {formatDate(product.createdAt)}
@@ -615,12 +720,7 @@ function ProductRow({
             statusAction={{
               label: isActive ? "Disable" : "Activate",
               disabled: updateStatus.isPending,
-              onClick: () =>
-                updateStatus.mutate({
-                  type: "product",
-                  id: product.id,
-                  payload: { status: isActive ? "DISABLED" : "ACTIVE" },
-                }),
+              onClick: () => void handleToggleStatus(),
             }}
           />
         </td>
@@ -638,7 +738,6 @@ function ProductRow({
             product={product}
             catalogId={catalogId}
             isPending={updateProduct.isPending}
-            isSavingImages={isSavingImages}
             submitLabel="Save changes"
             pendingLabel="Saving..."
             fieldErrors={fieldErrors}
@@ -681,7 +780,7 @@ function ProductRow({
           <Button
             type="button"
             variant="destructive"
-            onClick={() => deleteProduct.mutate(product.id)}
+            onClick={() => void handleDeleteProduct()}
             disabled={deleteProduct.isPending}
           >
             {deleteProduct.isPending ? "Deleting..." : "Delete product"}
@@ -703,41 +802,26 @@ function ProductsContent() {
   const [isCreateFormOpen, setIsCreateFormOpen] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
-  const [isSavingImages, setIsSavingImages] = useState(false);
-  const [createdProductId, setCreatedProductId] = useState<string | null>(null);
 
   const createProduct = useCreateProduct();
-  const uploadProductImages = useUploadProductImages();
 
-  async function createAndUploadProduct(data: ProductFormPayload) {
-    let createdId = createdProductId;
-    if (!createdId) {
-      try {
-        const response = await createProduct.mutateAsync(productRequest(data));
-        createdId = response.product.id;
-        setCreatedProductId(createdId);
-      } catch (error) {
-        const errors = getFirstFieldErrors(error);
-        setFieldErrors(errors);
-        setFormError(Object.keys(errors).length ? "" : error instanceof Error ? error.message : "Could not create product.");
-        return;
-      }
+  async function createProductWithImages(data: ProductFormPayload) {
+    try {
+      await toastPromise(
+        createProduct.mutateAsync(createProductFormData(data)),
+        {
+          loading: `Creating product "${data.name}"...`,
+          success: `Created product "${data.name}".`,
+          error: `Could not create product "${data.name}".`,
+        },
+      );
+    } catch (error) {
+      const errors = getFirstFieldErrors(error);
+      setFieldErrors(errors);
+      setFormError(Object.keys(errors).length ? "" : error instanceof Error ? error.message : "Could not create product.");
+      return;
     }
-
-    if (data.newFiles.length) {
-      setIsSavingImages(true);
-      try {
-        await uploadProductImages.mutateAsync({ id: createdId, files: data.newFiles });
-      } catch {
-        setFormError("Product saved, but images failed to upload. Try again to retry the upload.");
-        setIsSavingImages(false);
-        return;
-      }
-      setIsSavingImages(false);
-    }
-
     setIsCreateFormOpen(false);
-    setCreatedProductId(null);
     setFieldErrors({});
     setFormError("");
   }
@@ -746,7 +830,7 @@ function ProductsContent() {
     void products.refetch();
   }
 
-  const count = products.data?.count ?? 0;
+  const count = toFiniteNumber(products.data?.count);
   const productList = products.data?.products ?? [];
   const pageCount = Math.max(1, Math.ceil(productList.length / TABLE_PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -791,7 +875,6 @@ function ProductsContent() {
               className="h-10 gap-2"
               onClick={() => {
                 setIsCreateFormOpen(true);
-                setCreatedProductId(null);
                 setFieldErrors({});
                 setFormError("");
               }}
@@ -813,7 +896,6 @@ function ProductsContent() {
               idPrefix="product-new"
               catalogId={catalogId}
               isPending={createProduct.isPending}
-              isSavingImages={isSavingImages}
               submitLabel="Create product"
               pendingLabel="Creating..."
               fieldErrors={fieldErrors}
@@ -825,7 +907,6 @@ function ProductsContent() {
               }}
               onCancel={() => {
                 setIsCreateFormOpen(false);
-                setCreatedProductId(null);
                 setFieldErrors({});
                 setFormError("");
               }}
@@ -833,7 +914,7 @@ function ProductsContent() {
                 setFieldErrors(localErrors);
                 setFormError("");
                 if (Object.keys(localErrors).length) return;
-                void createAndUploadProduct(data);
+                void createProductWithImages(data);
               }}
             />
           )}

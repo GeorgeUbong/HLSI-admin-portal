@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { Boxes, LayoutDashboard, LogOut, Menu, Package, X } from "lucide-react";
+import { LayoutDashboard, LogOut, Menu, Package, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { adminLogout } from "../_api/api.routes";
+import logo from "../assets/logo3.jpeg";
 
 const navigationItems = [
   { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
@@ -69,9 +71,13 @@ function SidebarContent({
           onClick={onNavigate}
           className="flex items-center gap-3 rounded-lg text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
-          <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <Boxes aria-hidden="true" className="size-5" />
-          </span>
+          <Image
+            src={logo}
+            alt="HLSI logo"
+            width={40}
+            height={40}
+            className="size-10 rounded-xl object-contain"
+          />
           <span className="text-base font-semibold tracking-tight">
             Inventory
           </span>
@@ -191,9 +197,13 @@ export function Sidebar() {
           href="/dashboard"
           className="ml-3 flex items-center gap-2 text-foreground"
         >
-          <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Boxes aria-hidden="true" className="size-4" />
-          </span>
+          <Image
+            src={logo}
+            alt="HLSI logo"
+            width={28}
+            height={28}
+            className="size-7 rounded-lg object-contain"
+          />
           <span className="text-sm font-semibold tracking-tight">
             Inventory
           </span>

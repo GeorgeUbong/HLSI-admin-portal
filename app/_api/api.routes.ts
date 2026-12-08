@@ -24,17 +24,13 @@ import type {
   CatalogResponse,
   CatalogsListResponse,
   CreateCatalogRequest,
-  CreateProductRequest,
   EntityType,
   InventoryStatsResponse,
   LoginRequest,
   MessageResponse,
   Product,
   ProductResponse,
-  UploadProductImagesResponse,
-  DeleteProductImageResponse,
   UpdateCatalogRequest,
-  UpdateProductRequest,
   UpdateStatusRequest,
 } from "./types";
 
@@ -179,7 +175,7 @@ export async function deleteCatalog(id: string): Promise<MessageResponse> {
  * POST /api/v1/admin/create — Creates a new product.
  */
 export async function createProduct(
-  payload: CreateProductRequest
+  payload: FormData
 ): Promise<ProductResponse> {
   const { data } = await apiClient.post<ProductResponse>(
     "/api/v1/admin/create",
@@ -193,7 +189,7 @@ export async function createProduct(
  */
 export async function updateProduct(
   id: string,
-  payload: UpdateProductRequest
+  payload: FormData
 ): Promise<ProductResponse> {
   const { data } = await apiClient.put<ProductResponse>(
     `/api/v1/admin/${encodeURIComponent(id)}`,
@@ -208,33 +204,6 @@ export async function updateProduct(
 export async function deleteProduct(id: string): Promise<MessageResponse> {
   const { data } = await apiClient.delete<MessageResponse>(
     `/api/v1/admin/${encodeURIComponent(id)}`
-  );
-  return data;
-}
-
-/** POST /api/v1/admin/{id}/images — Uploads product images as multipart form data. */
-export async function uploadProductImages(
-  id: string,
-  files: File[]
-): Promise<UploadProductImagesResponse> {
-  const formData = new FormData();
-  files.forEach((file) => formData.append("images", file));
-
-  const { data } = await apiClient.post<UploadProductImagesResponse>(
-    `/api/v1/admin/${encodeURIComponent(id)}/images`,
-    formData
-  );
-  return data;
-}
-
-/** DELETE /api/v1/admin/{id}/images — Deletes one stored product image. */
-export async function deleteProductImage(
-  id: string,
-  imageUrl: string
-): Promise<DeleteProductImageResponse> {
-  const { data } = await apiClient.delete<DeleteProductImageResponse>(
-    `/api/v1/admin/${encodeURIComponent(id)}/images`,
-    { data: { imageUrl } }
   );
   return data;
 }
@@ -429,7 +398,7 @@ export function useDeleteCatalog(
 }
 
 export function useCreateProduct(
-  options?: UseMutationOptions<ProductResponse, ApiError, CreateProductRequest>
+  options?: UseMutationOptions<ProductResponse, ApiError, FormData>
 ) {
   const queryClient = useQueryClient();
 
@@ -445,7 +414,7 @@ export function useCreateProduct(
 
 export interface UpdateProductVariables {
   id: string;
-  payload: UpdateProductRequest;
+  payload: FormData;
 }
 
 export function useUpdateProduct(
@@ -471,54 +440,6 @@ export function useDeleteProduct(
   return useMutation({
     ...options,
     mutationFn: deleteProduct,
-    onSuccess: async (...args) => {
-      await invalidateAdminInventoryCaches(queryClient);
-      await options?.onSuccess?.(...args);
-    },
-  });
-}
-
-export interface UploadProductImagesVariables {
-  id: string;
-  files: File[];
-}
-
-export function useUploadProductImages(
-  options?: UseMutationOptions<
-    UploadProductImagesResponse,
-    ApiError,
-    UploadProductImagesVariables
-  >
-) {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    ...options,
-    mutationFn: ({ id, files }) => uploadProductImages(id, files),
-    onSuccess: async (...args) => {
-      await invalidateAdminInventoryCaches(queryClient);
-      await options?.onSuccess?.(...args);
-    },
-  });
-}
-
-export interface DeleteProductImageVariables {
-  id: string;
-  imageUrl: string;
-}
-
-export function useDeleteProductImage(
-  options?: UseMutationOptions<
-    DeleteProductImageResponse,
-    ApiError,
-    DeleteProductImageVariables
-  >
-) {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    ...options,
-    mutationFn: ({ id, imageUrl }) => deleteProductImage(id, imageUrl),
     onSuccess: async (...args) => {
       await invalidateAdminInventoryCaches(queryClient);
       await options?.onSuccess?.(...args);

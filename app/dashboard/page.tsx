@@ -20,13 +20,14 @@ import {
   useInventoryStats,
 } from "../_api/api.routes";
 import type { Catalog, Product } from "../_api/types";
+import { toFiniteNumber } from "@/lib/number";
 
 const numberFormatter = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 2,
 });
 
 function formatAmount(amount: number) {
-  return numberFormatter.format(amount);
+  return numberFormatter.format(toFiniteNumber(amount));
 }
 
 function MetricCard({
@@ -216,11 +217,19 @@ export default function DashboardPage() {
           <MetricCard
             label="Total products"
             value={
-              stats.data ? numberFormatter.format(stats.data.stats.totalProducts) : isLoading ? "—" : "0"
+              stats.data
+                ? numberFormatter.format(
+                    toFiniteNumber(stats.data.stats.totalProducts),
+                  )
+                : isLoading
+                  ? "—"
+                  : "0"
             }
             supportingText={
               stats.data
-                ? `${numberFormatter.format(stats.data.stats.deactivatedProducts)} deactivated`
+                ? `${numberFormatter.format(
+                    toFiniteNumber(stats.data.stats.deactivatedProducts),
+                  )} deactivated`
                 : undefined
             }
             icon={Package}
@@ -229,7 +238,7 @@ export default function DashboardPage() {
             label="Catalogs"
             value={
               catalogs.data
-                ? numberFormatter.format(catalogs.data.count)
+                ? numberFormatter.format(toFiniteNumber(catalogs.data.count))
                 : isLoading
                   ? "—"
                   : "0"
@@ -241,7 +250,9 @@ export default function DashboardPage() {
             label="Active products"
             value={
               stats.data
-                ? numberFormatter.format(stats.data.stats.activeProducts)
+                ? numberFormatter.format(
+                    toFiniteNumber(stats.data.stats.activeProducts),
+                  )
                 : isLoading
                   ? "—"
                   : "0"
@@ -266,7 +277,7 @@ export default function DashboardPage() {
             label="Deactivated catalogs"
             value={
               catalogs.data
-                ? numberFormatter.format(deactivatedCatalogs)
+                ? numberFormatter.format(toFiniteNumber(deactivatedCatalogs))
                 : isLoading
                   ? "—"
                   : "0"

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { fontVariables } from "./_utils/fonts";
 import { Providers } from "./providers";
+import { SessionExpiredDialog } from "./components/session-expired-dialog";
+import { Toaster } from "@/components/ui/toast";
 
 export const metadata: Metadata = {
   title: "Create Next App",
@@ -15,7 +17,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${fontVariables} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <Providers>{children}</Providers>
+        <Providers>
+          <Toaster>{children}</Toaster>
+          <SessionExpiredDialog />
+        </Providers>
       </body>
     </html>
   );

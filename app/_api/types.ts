@@ -108,12 +108,6 @@ export interface ProductResponse extends MessageResponse {
   product: Product;
 }
 
-export interface UploadProductImagesResponse extends ProductResponse {
-  images: string[];
-}
-
-export type DeleteProductImageResponse = ProductResponse;
-
 export interface AdminLoginResponse extends MessageResponse {
   token: string;
   user: AdminUser;

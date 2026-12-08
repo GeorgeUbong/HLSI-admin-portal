@@ -12,6 +12,9 @@ const AUTH_TOKEN_STORAGE_KEY = "inventory_admin_token";
 const AUTH_EMAIL_STORAGE_KEY = "inventory_admin_email";
 
 let inMemoryToken: string | null = null;
+let sessionExpired = false;
+
+export const SESSION_EXPIRED_EVENT = "inventory:session-expired";
 
 /**
  * Retrieves the stored JWT bearer token (in-memory first, then localStorage in browser).
@@ -41,6 +44,7 @@ export function getAuthToken(): string | null {
  */
 export function setAuthToken(token: string | null): void {
   inMemoryToken = token;
+  if (token) sessionExpired = false;
 
   if (typeof window !== "undefined") {
     try {
@@ -177,6 +181,28 @@ export function parseApiError(error: unknown): ApiError {
   return new ApiError("An unknown error occurred", { raw: error });
 }
 
+function handleUnauthorizedResponse(error: AxiosError<unknown>): void {
+  if (
+    error.response?.status !== 401 ||
+    error.config?.url?.includes("/api/v1/admin/login") ||
+    typeof window === "undefined"
+  ) {
+    return;
+  }
+
+  clearAuthToken();
+  setAdminEmail(null);
+
+  if (!sessionExpired) {
+    sessionExpired = true;
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+  }
+}
+
+export function isSessionExpired(): boolean {
+  return sessionExpired;
+}
+
 export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;
 }
@@ -232,5 +258,11 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 
 apiClient.interceptors.response.use(
   (response) => response,
-  (error: unknown) => Promise.reject(parseApiError(error))
+  (error: unknown) => {
+    if (axios.isAxiosError(error)) {
+      handleUnauthorizedResponse(error);
+    }
+
+    return Promise.reject(parseApiError(error));
+  }
 );

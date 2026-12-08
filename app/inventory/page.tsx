@@ -10,6 +10,8 @@ import {
 } from "@/components/ui/table-pagination";
 import { ActionMenu } from "../components/action-menu";
 import { Modal } from "../components/modals";
+import { toFiniteNumber } from "@/lib/number";
+import { toastPromise } from "@/lib/toast-promise";
 import {
   getFirstFieldErrors,
   useAdminCatalogDetails,
@@ -67,20 +69,11 @@ function CatalogRow({ catalog }: { catalog: Catalog }) {
 
   const updateCatalog = useUpdateCatalog({
     onSuccess: () => setDialog(null),
-    onError: (error) => {
-      const errors = getFirstFieldErrors(error);
-      setFieldErrors(errors);
-      setFormError(Object.keys(errors).length ? "" : error.message);
-    },
   });
   const deleteCatalog = useDeleteCatalog({
     onSuccess: () => setDialog(null),
-    onError: (error) => setFormError(error.message),
   });
-  const updateStatus = useUpdateEntityStatus({
-    onSuccess: () => setStatusError(""),
-    onError: (error) => setStatusError(error.message),
-  });
+  const updateStatus = useUpdateEntityStatus();
 
   function openEditDialog() {
     setName(catalog.name);
@@ -90,7 +83,7 @@ function CatalogRow({ catalog }: { catalog: Catalog }) {
     setDialog("edit");
   }
 
-  function handleUpdate(event: FormEvent<HTMLFormElement>) {
+  async function handleUpdate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFieldErrors({});
     setFormError("");
@@ -99,13 +92,71 @@ function CatalogRow({ catalog }: { catalog: Catalog }) {
       return;
     }
 
-    updateCatalog.mutate({
-      id: catalog.id,
-      payload: {
-        name: name.trim(),
-        desc: description.trim() || null,
-      },
-    });
+    const updatedName = name.trim();
+    try {
+      await toastPromise(
+        updateCatalog.mutateAsync({
+          id: catalog.id,
+          payload: {
+            name: updatedName,
+            desc: description.trim() || null,
+          },
+        }),
+        {
+          loading: `Updating catalog "${updatedName}"...`,
+          success: `Updated catalog "${updatedName}".`,
+          error: `Could not update catalog "${updatedName}".`,
+        },
+      );
+    } catch (error) {
+      const errors = getFirstFieldErrors(error);
+      setFieldErrors(errors);
+      setFormError(
+        Object.keys(errors).length
+          ? ""
+          : error instanceof Error
+            ? error.message
+            : "Could not update catalog.",
+      );
+    }
+  }
+
+  async function handleDeleteCatalog() {
+    try {
+      await toastPromise(deleteCatalog.mutateAsync(catalog.id), {
+        loading: `Deleting catalog "${catalog.name}"...`,
+        success: `Deleted catalog "${catalog.name}".`,
+        error: `Could not delete catalog "${catalog.name}".`,
+      });
+    } catch (error) {
+      setFormError(
+        error instanceof Error ? error.message : "Could not delete catalog.",
+      );
+    }
+  }
+
+  async function handleToggleStatus() {
+    const status = catalog.status === "ACTIVE" ? "DISABLED" : "ACTIVE";
+    setStatusError("");
+
+    try {
+      await toastPromise(
+        updateStatus.mutateAsync({
+          type: "catalog",
+          id: catalog.id,
+          payload: { status },
+        }),
+        {
+          loading: `${status === "ACTIVE" ? "Activating" : "Disabling"} catalog "${catalog.name}"...`,
+          success: `${status === "ACTIVE" ? "Activated" : "Disabled"} catalog "${catalog.name}".`,
+          error: `Could not update catalog "${catalog.name}".`,
+        },
+      );
+    } catch (error) {
+      setStatusError(
+        error instanceof Error ? error.message : "Could not update status.",
+      );
+    }
   }
 
   return (
@@ -164,17 +215,7 @@ function CatalogRow({ catalog }: { catalog: Catalog }) {
             statusAction={{
               label: catalog.status === "ACTIVE" ? "Disable" : "Activate",
               disabled: updateStatus.isPending,
-              onClick: () => {
-                setStatusError("");
-                updateStatus.mutate({
-                  type: "catalog",
-                  id: catalog.id,
-                  payload: {
-                    status:
-                      catalog.status === "ACTIVE" ? "DISABLED" : "ACTIVE",
-                  },
-                });
-              },
+              onClick: () => void handleToggleStatus(),
             }}
           />
         </td>
@@ -275,7 +316,7 @@ function CatalogRow({ catalog }: { catalog: Catalog }) {
           <Button
             type="button"
             variant="destructive"
-            onClick={() => deleteCatalog.mutate(catalog.id)}
+            onClick={() => void handleDeleteCatalog()}
             disabled={deleteCatalog.isPending}
           >
             {deleteCatalog.isPending ? "Deleting..." : "Delete catalog"}
@@ -303,11 +344,6 @@ export default function InventoryPage() {
       setFieldErrors({});
       setFormError("");
     },
-    onError: (error) => {
-      const errors = getFirstFieldErrors(error);
-      setFieldErrors(errors);
-      setFormError(Object.keys(errors).length ? "" : error.message);
-    },
   });
 
   const catalogList = catalogs.data?.catalogs ?? [];
@@ -318,7 +354,7 @@ export default function InventoryPage() {
     currentPage * TABLE_PAGE_SIZE,
   );
 
-  function handleCreateCatalog(event: FormEvent<HTMLFormElement>) {
+  async function handleCreateCatalog(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFieldErrors({});
     setFormError("");
@@ -327,10 +363,30 @@ export default function InventoryPage() {
       return;
     }
 
-    createCatalog.mutate({
-      name: name.trim(),
-      ...(description.trim() ? { desc: description.trim() } : {}),
-    });
+    const catalogName = name.trim();
+    try {
+      await toastPromise(
+        createCatalog.mutateAsync({
+          name: catalogName,
+          ...(description.trim() ? { desc: description.trim() } : {}),
+        }),
+        {
+          loading: `Creating catalog "${catalogName}"...`,
+          success: `Created catalog "${catalogName}".`,
+          error: `Could not create catalog "${catalogName}".`,
+        },
+      );
+    } catch (error) {
+      const errors = getFirstFieldErrors(error);
+      setFieldErrors(errors);
+      setFormError(
+        Object.keys(errors).length
+          ? ""
+          : error instanceof Error
+            ? error.message
+            : "Could not create catalog.",
+      );
+    }
   }
 
   function refreshCatalogs() {
@@ -481,8 +537,10 @@ export default function InventoryPage() {
               <Archive aria-hidden="true" className="size-4" />
               <span>
                 {catalogs.data
-                  ? `${catalogs.data.count} ${
-                      catalogs.data.count === 1 ? "catalog" : "catalogs"
+                  ? `${toFiniteNumber(catalogs.data.count)} ${
+                      toFiniteNumber(catalogs.data.count) === 1
+                        ? "catalog"
+                        : "catalogs"
                     }`
                   : catalogs.isPending
                     ? "Loading..."
