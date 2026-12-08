@@ -558,7 +558,7 @@ export default function InventoryPage() {
             </p>
           )}
 
-          <div className="overflow-x-auto">
+          <div className="max-w-full overflow-x-auto overscroll-x-contain">
             <table className="w-full min-w-[840px] border-collapse text-left text-sm">
               <thead className="bg-muted/50 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -586,7 +586,7 @@ export default function InventoryPage() {
                 {catalogs.isPending && (
                   <tr>
                     <td
-                      colSpan={5}
+                      colSpan={6}
                       className="px-5 py-10 text-center text-muted-foreground"
                     >
                       Loading catalogs...
@@ -597,7 +597,7 @@ export default function InventoryPage() {
                   catalogs.data?.catalogs.length === 0 && (
                     <tr>
                       <td
-                        colSpan={5}
+                        colSpan={6}
                         className="px-5 py-10 text-center text-muted-foreground"
                       >
                         No catalogs yet. Create one to get started.

@@ -953,7 +953,7 @@ function ProductsContent() {
             </p>
           )}
 
-          <div className="overflow-x-auto">
+          <div className="max-w-full overflow-x-auto overscroll-x-contain">
             <table className="w-full min-w-[840px] border-collapse text-left text-sm">
               <thead className="bg-muted/50 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 <tr>

@@ -296,7 +296,7 @@ export default function DashboardPage() {
               Products in your five most recently created catalogs.
             </p>
           </div>
-          <div className="overflow-x-auto">
+          <div className="max-w-full overflow-x-auto overscroll-x-contain">
             <table className="w-full min-w-[680px] border-collapse text-left text-sm">
               <thead className="bg-muted/50 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 <tr>
