@@ -162,21 +162,21 @@ function CatalogRow({ catalog }: { catalog: Catalog }) {
   return (
     <>
       <tr className="border-t border-border">
-        <td className="px-5 py-4 sm:px-6">
+        <td className="px-4 py-3.5 sm:px-6 sm:py-4">
           <Link
             href={`/products?catalogId=${encodeURIComponent(catalog.id)}`}
             className="font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
             {catalog.name}
           </Link>
-          <div className="mt-1 text-xs text-muted-foreground sm:hidden">
+          <div className="mt-1 break-words text-xs text-muted-foreground sm:hidden">
             {catalog.desc || "No description"}
           </div>
         </td>
-        <td className="max-w-xs truncate px-5 py-4 text-muted-foreground">
+        <td className="hidden max-w-xs truncate px-5 py-4 text-muted-foreground sm:table-cell">
           {catalog.desc || "—"}
         </td>
-        <td className="whitespace-nowrap px-5 py-4 text-foreground">
+        <td className="whitespace-nowrap px-3 py-3.5 text-foreground sm:px-5 sm:py-4">
           {productCount ?? (
             <span
               aria-label={
@@ -193,7 +193,7 @@ function CatalogRow({ catalog }: { catalog: Catalog }) {
             </span>
           )}
         </td>
-        <td className="px-5 py-4">
+        <td className="px-3 py-3.5 sm:px-5 sm:py-4">
           <CatalogStatus status={catalog.status} />
           {statusError && (
             <p role="alert" className="mt-1 text-xs text-destructive">
@@ -201,10 +201,10 @@ function CatalogRow({ catalog }: { catalog: Catalog }) {
             </p>
           )}
         </td>
-        <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
+        <td className="hidden whitespace-nowrap px-5 py-4 text-muted-foreground md:table-cell">
           {formatDate(catalog.createdAt)}
         </td>
-        <td className="px-3 py-4">
+        <td className="px-2 py-3.5 sm:px-3 sm:py-4">
           <ActionMenu
             label={catalog.name}
             onEdit={openEditDialog}
@@ -559,25 +559,25 @@ export default function InventoryPage() {
           )}
 
           <div className="max-w-full overflow-x-auto overscroll-x-contain">
-            <table className="w-full min-w-[840px] border-collapse text-left text-sm">
+            <table className="w-full border-collapse text-left text-sm md:min-w-[720px]">
               <thead className="bg-muted/50 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 <tr>
-                  <th scope="col" className="px-5 py-3.5 sm:px-6">
+                  <th scope="col" className="px-4 py-3.5 sm:px-6">
                     Catalog
                   </th>
-                  <th scope="col" className="px-5 py-3.5">
+                  <th scope="col" className="hidden px-5 py-3.5 sm:table-cell">
                     Description
                   </th>
-                  <th scope="col" className="px-5 py-3.5">
+                  <th scope="col" className="px-3 py-3.5 sm:px-5">
                     Products
                   </th>
-                  <th scope="col" className="px-5 py-3.5">
+                  <th scope="col" className="px-3 py-3.5 sm:px-5">
                     Status
                   </th>
-                  <th scope="col" className="px-5 py-3.5">
+                  <th scope="col" className="hidden px-5 py-3.5 md:table-cell">
                     Created
                   </th>
-                  <th scope="col" className="px-3 py-3.5">
+                  <th scope="col" className="px-2 py-3.5 sm:px-3">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>

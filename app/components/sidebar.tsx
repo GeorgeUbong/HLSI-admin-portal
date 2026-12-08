@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -116,24 +116,26 @@ function SidebarContent({
   );
 }
 
+const subscribeNoop = () => () => {};
+
+function getAdminEmailSnapshot() {
+  try {
+    return window.localStorage.getItem("inventory_admin_email") ?? "Admin account";
+  } catch {
+    return "Admin account";
+  }
+}
+
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const [adminEmail, setAdminEmail] = useState("Admin account");
+  const adminEmail = useSyncExternalStore(
+    subscribeNoop,
+    getAdminEmailSnapshot,
+    () => "Admin account",
+  );
   const [mobileOpen, setMobileOpen] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
-
-  /* Read admin email from localStorage once after mount */
-  useEffect(() => {
-    let email = "Admin account";
-    try {
-      email =
-        window.localStorage.getItem("inventory_admin_email") ?? "Admin account";
-    } catch {
-      // ignore
-    }
-    setAdminEmail(email);
-  }, []);
 
   /* Close drawer when the route changes */
   useEffect(() => {

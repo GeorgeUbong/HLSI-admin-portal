@@ -658,14 +658,14 @@ function ProductRow({
       </Modal>
 
       <tr className="border-t border-border">
-        <td className="px-5 py-4 sm:px-6">
+        <td className="px-4 py-3.5 sm:px-6 sm:py-4">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => openDialog("view")}
               aria-label={`View ${product.name} details`}
               aria-haspopup="dialog"
-              className="size-11 shrink-0 overflow-hidden rounded-lg border border-border bg-muted text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="size-10 shrink-0 overflow-hidden rounded-lg border border-border bg-muted text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:size-11"
             >
               {thumbnail ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -695,13 +695,13 @@ function ProductRow({
             </div>
           </div>
         </td>
-        <td className="max-w-xs truncate px-5 py-4 text-muted-foreground">
+        <td className="hidden max-w-xs truncate px-5 py-4 text-muted-foreground sm:table-cell">
           {product.desc || "—"}
         </td>
-        <td className="whitespace-nowrap px-5 py-4 text-foreground">
+        <td className="whitespace-nowrap px-3 py-3.5 text-foreground sm:px-5 sm:py-4">
           {formatPrice(product.price)}
         </td>
-        <td className="px-5 py-4">
+        <td className="px-3 py-3.5 sm:px-5 sm:py-4">
           <ProductStatus status={product.status} />
           {statusError && (
             <p role="alert" className="mt-1 text-xs text-destructive">
@@ -709,10 +709,10 @@ function ProductRow({
             </p>
           )}
         </td>
-        <td className="whitespace-nowrap px-5 py-4 text-muted-foreground">
+        <td className="hidden whitespace-nowrap px-5 py-4 text-muted-foreground md:table-cell">
           {formatDate(product.createdAt)}
         </td>
-        <td className="px-3 py-4">
+        <td className="px-2 py-3.5 sm:px-3 sm:py-4">
           <ActionMenu
             label={product.name}
             onEdit={() => openDialog("edit")}
@@ -954,25 +954,25 @@ function ProductsContent() {
           )}
 
           <div className="max-w-full overflow-x-auto overscroll-x-contain">
-            <table className="w-full min-w-[840px] border-collapse text-left text-sm">
+            <table className="w-full border-collapse text-left text-sm md:min-w-[720px]">
               <thead className="bg-muted/50 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 <tr>
-                  <th scope="col" className="px-5 py-3.5 sm:px-6">
+                  <th scope="col" className="px-4 py-3.5 sm:px-6">
                     Product
                   </th>
-                  <th scope="col" className="px-5 py-3.5">
+                  <th scope="col" className="hidden px-5 py-3.5 sm:table-cell">
                     Description
                   </th>
-                  <th scope="col" className="px-5 py-3.5">
+                  <th scope="col" className="px-3 py-3.5 sm:px-5">
                     Price
                   </th>
-                  <th scope="col" className="px-5 py-3.5">
+                  <th scope="col" className="px-3 py-3.5 sm:px-5">
                     Status
                   </th>
-                  <th scope="col" className="px-5 py-3.5">
+                  <th scope="col" className="hidden px-5 py-3.5 md:table-cell">
                     Created
                   </th>
-                  <th scope="col" className="px-3 py-3.5">
+                  <th scope="col" className="px-2 py-3.5 sm:px-3">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
